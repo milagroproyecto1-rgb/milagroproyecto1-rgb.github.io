@@ -182,6 +182,8 @@ p{margin:0 0 1em}
 .formulario input,.formulario textarea{font:inherit;padding:.8rem 1rem;border:1.5px solid #d9d0b4;border-radius:12px;background:var(--crema);transition:border-color .2s,box-shadow .2s;width:100%}
 .formulario input:focus,.formulario textarea:focus{outline:0;border-color:var(--verde-500);box-shadow:0 0 0 4px rgba(47,125,74,.18)}
 .formulario .boton{margin-top:1.2rem;justify-content:center;background:var(--verde-800);border-color:var(--verde-800);color:#fff}
+.formulario .boton:disabled{opacity:.6;cursor:wait}
+.privado{margin:.7rem 0 0;font-size:.82rem;color:#5b665f;text-align:center}
 .estado{margin:.8rem 0 0;font-size:.92rem;min-height:1.4em}
 .estado.error{color:#b3261e}.estado.ok{color:var(--verde-500)}
 
@@ -477,6 +479,7 @@ p{margin:0 0 1em}
       <label for="mensaje">Mensaje</label>
       <textarea id="mensaje" name="mensaje" rows="5" required></textarea>
       <button class="boton" type="submit">Enviar mensaje</button>
+      <p class="privado">Tu nombre, tu correo y tu mensaje se guardan en una hoja privada del proyecto.</p>
       <p class="estado" id="estado" role="status" aria-live="polite"></p>
     </form>
   </div>
@@ -588,32 +591,45 @@ visor.addEventListener('click', e => { if (e.target === visor) cerrarVisor(); })
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && visor.classList.contains('abierto')) cerrarVisor(); });
 
 // ===== Formulario de contacto =====
-// IMPORTANTE: escriban aquí el correo del proyecto que recibirá los mensajes.
-const CORREO_DESTINO = 'milagroproyecto1@gmail.com';
+// Cada mensaje se guarda como una fila nueva en la hoja de Google Sheets del proyecto.
+// La página envía los datos a un formulario de Google enlazado con esa hoja.
+const DESTINO = 'https://docs.google.com/forms/d/e/1FAIpQLSdeqx49CZ7eBQ38928CsP4jPV-AiC1mCuBvV2sqwQ_yd8nKvQ/formResponse';
+const CAMPOS = { nombre: 'entry.1222567380', correo: 'entry.197509499', mensaje: 'entry.184827941' };
 
 const form = document.getElementById('formulario');
 const estado = document.getElementById('estado');
-form.addEventListener('submit', e => {
+const botonEnviar = form.querySelector('button[type="submit"]');
+
+function avisar(texto, tipo) {
+  estado.textContent = texto;
+  estado.className = 'estado ' + tipo;
+}
+
+form.addEventListener('submit', async e => {
   e.preventDefault();
-  estado.className = 'estado';
   const nombre = form.nombre.value.trim();
   const correo = form.correo.value.trim();
   const mensaje = form.mensaje.value.trim();
   if (!nombre || !mensaje || !/^\S+@\S+\.\S+$/.test(correo)) {
-    estado.textContent = 'Revisa que hayas escrito tu nombre, un correo válido y tu mensaje.';
-    estado.classList.add('error');
+    avisar('Revisa que hayas escrito tu nombre, un correo válido y tu mensaje.', 'error');
     return;
   }
-  if (!CORREO_DESTINO) {
-    estado.textContent = 'El correo de destino todavía no está configurado.';
-    estado.classList.add('error');
-    return;
+  const datos = new URLSearchParams();
+  datos.append(CAMPOS.nombre, nombre);
+  datos.append(CAMPOS.correo, correo);
+  datos.append(CAMPOS.mensaje, mensaje);
+
+  botonEnviar.disabled = true;
+  avisar('Enviando tu mensaje…', '');
+  try {
+    await fetch(DESTINO, { method: 'POST', mode: 'no-cors', body: datos });
+    form.reset();
+    avisar('¡Gracias por escribirnos! Tu mensaje fue enviado.', 'ok');
+  } catch (error) {
+    avisar('No se pudo enviar. Revisa tu conexión a internet e inténtalo otra vez.', 'error');
+  } finally {
+    botonEnviar.disabled = false;
   }
-  const asunto = encodeURIComponent('Mensaje desde la página de Milagro');
-  const cuerpo = encodeURIComponent(`Nombre: ${nombre}\nCorreo: ${correo}\n\n${mensaje}`);
-  window.location.href = `mailto:${CORREO_DESTINO}?subject=${asunto}&body=${cuerpo}`;
-  estado.textContent = `Se abrirá tu programa de correo para enviar el mensaje. Si no se abre, escríbenos a ${CORREO_DESTINO}.`;
-  estado.classList.add('ok');
 });
 
 </script>
